@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d6b3a">
+<title>ส่องบอลสด</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;font-family:system-ui,"Noto Sans Thai",sans-serif;background:#eef3f0;color:#14211a}
+header{position:sticky;top:0;z-index:10;background:#0d6b3a;color:#fff;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header h1{font-size:17px;margin:0}
+header .st{font-size:12px;text-align:right;line-height:1.35}
+.tabs{display:flex;gap:6px;padding:10px 10px 0;position:sticky;top:50px;z-index:9;background:#eef3f0}
+.tabs button{flex:1;padding:11px 2px;font-size:14px;border:0;border-radius:10px;background:#dbe6df;color:#14211a;position:relative}
+.tabs button.on{background:#0d6b3a;color:#fff}
+.badge{position:absolute;top:-4px;right:6px;background:#d93025;color:#fff;border-radius:999px;font-size:11px;padding:1px 6px}
+#content{padding:10px;padding-bottom:60px;max-width:760px;margin:0 auto}
+.card{background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 4px #0002}
+.hint{color:#5c6b63;font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:10px 12px;font-size:15px;background:#dbe6df;color:#14211a}
+.btn.pri{background:#0d6b3a;color:#fff}
+.btn.sm{padding:6px 9px;font-size:13px}
+input[type=text],input[type=password],input[type=number],select{width:100%;padding:11px;border:1px solid #bccbc2;border-radius:10px;font-size:16px;background:#fff}
+label.lbl{display:block;font-size:13px;color:#5c6b63;margin:10px 0 4px}
+.m-top{display:flex;justify-content:space-between;font-size:12px;color:#5c6b63;gap:8px}
+.min{background:#d93025;color:#fff;border-radius:6px;padding:1px 7px;font-weight:700;font-size:12px}
+.min.ht{background:#777}
+.teams{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:8px 0}
+.teams .t{font-weight:700;font-size:16px;word-break:break-word}
+.teams .t.r{text-align:right}
+.score{font-size:26px;font-weight:800;letter-spacing:2px}
+.odds{display:grid;grid-template-columns:1fr;gap:3px;font-size:13px;background:#f4f8f5;border-radius:10px;padding:8px;margin:6px 0}
+.odds b{font-weight:700}
+.prob{margin:8px 0 4px}
+.pbar{height:12px;border-radius:7px;background:#e3ebe6;overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:7px}
+.big{font-size:24px;font-weight:800}
+.teamp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.teamp div{background:#f4f8f5;border-radius:10px;padding:7px 9px;font-size:13px}
+.teamp div.hot{background:#fff1d6;outline:2px solid #f0a800}
+.teamp b{font-size:17px}
+.why{font-size:12px;color:#5c6b63;margin-top:6px}
+.srow{display:grid;grid-template-columns:34px 1fr 34px;gap:6px;align-items:center;font-size:13px;margin:4px 0}
+.srow .l{text-align:left;font-weight:700}.srow .rr{text-align:right;font-weight:700}
+.srow .c{text-align:center;color:#5c6b63}
+.sbar{height:6px;background:#e3ebe6;border-radius:4px;display:flex;overflow:hidden;margin-top:2px}
+.sbar i{display:block;height:100%}
+.al{border-left:5px solid #0d6b3a;padding:8px 10px;margin-bottom:8px;background:#fff;border-radius:10px}
+.al.goal{border-color:#d93025}.al.team{border-color:#f0a800}
+.al .tm{font-size:12px;color:#5c6b63}
+#toast{position:fixed;left:10px;right:10px;top:60px;z-index:50;display:none;background:#14211a;color:#fff;padding:12px;border-radius:12px;font-size:14px;box-shadow:0 4px 14px #0006}
+.foot{font-size:12px;color:#5c6b63;text-align:center;margin-top:14px}
+.warn{background:#fff3da;border:1px solid #f0c36a;border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+.demo{background:#e6f0ff;border:1px solid #9bb8ee;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+.sw{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #e3ebe6}
+.sw:last-child{border-bottom:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚽ ส่องบอลสด</h1>
+  <div class="st" id="st"></div>
+</header>
+<div class="tabs">
+  <button id="tLive" class="on">คู่สด</button>
+  <button id="tAlerts">แจ้งเตือน<span class="badge" id="bdg" style="display:none"></span></button>
+  <button id="tSet">ตั้งค่า</button>
+</div>
+<div id="toast"></div>
+<div id="content"></div>
+
+<script>
+/* =========================================================
+   ค่าตั้งต้น / การเก็บข้อมูล
+   ========================================================= */
+var CFG_KEY = "ball.cfg.v1", AL_KEY = "ball.alerts.v1", REQ_KEY = "ball.req.v1";
+var cfg = {key:"", demo:true, interval:60, thrMatch:35, thrTeam:22, sound:true, vibrate:true, notify:false, wake:false, filter:""};
+var alerts = [], unread = 0, tab = "live", openId = null, sortBy = "p10";
+var matches = {};              // id -> match
+var lastAlert = {};            // key -> {t, above}
+var lastPoll = 0, pollTimer = null, polling = false, lastErr = "", firstPoll = true;
+var reqToday = {date:"", n:0, limit:null, remain:null};
+
+function loadAll(){
+  try{ var c = JSON.parse(localStorage.getItem(CFG_KEY)||"null"); if(c) for(var k in c) cfg[k]=c[k]; }catch(e){}
+  try{ alerts = JSON.parse(localStorage.getItem(AL_KEY)||"[]"); }catch(e){ alerts=[]; }
+  try{ var r = JSON.parse(localStorage.getItem(REQ_KEY)||"null"); if(r) reqToday=r; }catch(e){}
+  if(!cfg.key) cfg.demo = true;
+}
+function saveCfg(){ try{ localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }catch(e){} }
+function saveAlerts(){ try{ localStorage.setItem(AL_KEY, JSON.stringify(alerts.slice(0,80))); }catch(e){} }
+function saveReq(){ try{ localStorage.setItem(REQ_KEY, JSON.stringify(reqToday)); }catch(e){} }
+function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+function countReq(){ if(reqToday.date!==todayStr()){ reqToday={date:todayStr(), n:0, limit:reqToday.limit, remain:null}; } reqToday.n++; saveReq(); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+function pct(x){ return Math.round(x*100); }
+function clamp(x,a,b){ return Math.max(a, Math.min(b, x)); }
+function num(x){ var n = parseFloat(x); return isNaN(n)?null:n; }
+function pad(n){ return n<10?"0"+n:""+n; }
+function hm(t){ var d=new Date(t); return pad(d.getHours())+":"+pad(d.getMinutes()); }
+function fmtLine(h){ if(h==null) return "-"; return (h>0?"+":"")+h; }
+
+/* =========================================================
+   โมเดลวิเคราะห์โอกาสเกิดประตู (ประมาณการจากสถิติ + ราคา)
+   ========================================================= */
+var BASE_RATE = 0.19;   // คะแนนเกมรุกเฉลี่ยต่อนาที (ทั้งสองทีม)
+function weighted(s){
+  if(!s) return 0;
+  var sot = s.sot||0, off = s.off||0, blk = s.blk||0;
+  if(!off && !blk && s.shots) off = Math.max(0, s.shots - sot);
+  return sot*1.0 + off*0.30 + blk*0.25 + (s.corners||0)*0.25;
+}
+function hasStats(m){ return m.stats && m.stats.h && m.stats.a && (weighted(m.stats.h)+weighted(m.stats.a)>0 || (m.stats.h.xg!=null)); }
+
+function computeModel(m){
+  var minute = m.minute||0, reasons = [];
+  var gh = m.goals.h||0, ga = m.goals.a||0, goals = gh+ga;
+  var rem = minute<=45 ? (90-minute+2) : (minute<90 ? 90-minute+3 : 4);
+  rem = Math.max(3, rem);
+  var Wh = weighted(m.stats&&m.stats.h), Wa = weighted(m.stats&&m.stats.a), W = Wh+Wa;
+  var stat = hasStats(m);
+
+  // ความเข้มข้นของเกม (ทั้งแมตช์ + 10 นาทีล่าสุด)
+  var rTotal = (W + BASE_RATE*8) / (BASE_RATE*(minute+8));
+  var rRecent = rTotal, snap = null;
+  for(var i=m.hist.length-1;i>=0;i--){ if(m.hist[i].minute <= minute-8){ snap = m.hist[i]; break; } }
+  if(snap && stat){
+    var dt = minute - snap.minute, dW = W - snap.W;
+    rRecent = (dW + BASE_RATE*5) / (BASE_RATE*(dt+5));
+  }
+  var r = stat ? clamp(0.5*rTotal + 0.5*rRecent, 0.5, 2.2) : 1;
+
+  // ประตูที่ตลาดคาดว่าจะเกิดอีก (จากเส้นสูง/ต่ำ)
+  var base, ou = m.odds && m.odds.ou;
+  if(ou && ou.line!=null){
+    base = Math.max(0.12, ou.line - goals);
+    if(ou.over && ou.under){
+      var po = (1/ou.over)/((1/ou.over)+(1/ou.under));
+      base *= (1 + (po-0.5)*0.6);
+    }
+    reasons.push("เส้นสูง/ต่ำ "+ou.line+" (ตอนนี้ "+goals+" ประตู)");
+  } else {
+    base = Math.max(0.15, 2.7*rem/90);
+    reasons.push("ไม่มีราคาสูง/ต่ำ ใช้ค่าเฉลี่ยลีก");
+  }
+  base = Math.min(base, 1.25*(2.7*rem/90) + 0.02);   // กันเส้นราคาที่ยังไม่ปรับตามเวลา
+  var lam = base * Math.pow(r, 0.5);
+
+  // xG (ถ้ามี)
+  var xh = m.stats&&m.stats.h&&m.stats.h.xg, xa = m.stats&&m.stats.a&&m.stats.a.xg;
+  if(xh!=null && xa!=null && minute>=10){
+    var lamX = clamp(((xh+xa)/minute)*rem, 0.1, 3);
+    lam = 0.65*lam + 0.35*lamX;
+    reasons.push("xG รวม "+(xh+xa).toFixed(2));
+  }
+  if(stat){
+    if(rRecent>=1.3) reasons.push("จังหวะบุก 10 นาทีล่าสุดสูงกว่าปกติ ×"+rRecent.toFixed(1));
+    else if(rRecent<=0.75) reasons.push("เกมเงียบลง ×"+rRecent.toFixed(1));
+    var sh = m.stats.h.sot||0, sa = m.stats.a.sot||0;
+    if(sh+sa>0) reasons.push("ยิงตรงกรอบ "+sh+" ต่อ "+sa);
+  } else reasons.push("ยังไม่มีสถิติ ใช้ราคาอย่างเดียว");
+
+  var late = 1 + 0.25*clamp((minute-60)/30, 0, 1);
+  var lam10 = lam * (Math.min(10,rem)/rem) * late;
+  var lamFT = lam * late;
+  var p10 = 1 - Math.exp(-lam10), pFT = 1 - Math.exp(-lamFT);
+
+  // แบ่งโอกาสให้แต่ละทีม
+  var h = m.odds && m.odds.ah ? m.odds.ah.line : null;
+  var sOdds = h==null ? 0.5 : 1/(1+Math.exp(0.55*h));
+  var sStat = (Wh+1.5)/(W+3);
+  var s = 0.5*sOdds + 0.5*sStat;
+  var fh = 1, fa = 1, d = gh-ga;
+  if(minute>60 && d!==0){
+    var push = 1+0.15*Math.min(2,Math.abs(d));
+    if(d<0){ fh*=push; fa*=0.9; } else { fa*=push; fh*=0.9; }
+    reasons.push((d<0?"เจ้าบ้าน":"ทีมเยือน")+"ตามอยู่ ต้องเร่งเกม");
+  }
+  var rh = (m.stats&&m.stats.h&&m.stats.h.red)||0, ra = (m.stats&&m.stats.a&&m.stats.a.red)||0;
+  if(rh!==ra){
+    var dr = rh-ra;
+    fh *= Math.pow(0.7, dr); fa *= Math.pow(1/0.7*0.85, dr);
+    reasons.push("มีใบแดง ("+(dr>0?"เจ้าบ้าน":"ทีมเยือน")+"เสียผู้เล่น)");
+  }
+  var a1 = s*fh, a2 = (1-s)*fa, nrm = a1+a2;
+  var shareH = a1/nrm, shareA = a2/nrm;
+  var ph = 1 - Math.exp(-lam10*shareH), pa = 1 - Math.exp(-lam10*shareA);
+  return {p10:p10, pFT:pFT, ph:ph, pa:pa, lam:lam, rate:r, reasons:reasons, stat:stat, rem:rem};
+}
+
+/* =========================================================
+   ตัวดึงข้อมูล: API-Football (ต้องมีกุญแจ) และโหมดตัวอย่าง
+   ========================================================= */
+var API = "https://v3.football.api-sports.io";
+async function apiGet(path){
+  countReq();
+  var res = await fetch(API+path, {headers:{"x-apisports-key":cfg.key}});
+  var lim = res.headers.get("x-ratelimit-requests-limit"), rm = res.headers.get("x-ratelimit-requests-remaining");
+  if(lim) reqToday.limit = Number(lim); if(rm) reqToday.remain = Number(rm); saveReq();
+  if(res.status===429) throw new Error("โควตาคำขอวันนี้หมดแล้ว (429)");
+  if(!res.ok) throw new Error("เซิร์ฟเวอร์ตอบ "+res.status);
+  var j = await res.json();
+  if(j.errors && ((Array.isArray(j.errors)&&j.errors.length) || (!Array.isArray(j.errors)&&Object.keys(j.errors).length))){
+    var msg = Array.isArray(j.errors) ? j.errors.join(", ") : Object.keys(j.errors).map(function(k){return j.errors[k];}).join(", ");
+    throw new Error(msg);
+  }
+  return j;
+}
+var LIVE_ST = {"1H":1,"2H":1,"HT":1,"ET":1,"BT":1,"P":1,"LIVE":1,"INT":1};
+
+function pickPair(values, homeRe, awayRe, useAbs){
+  // จับคู่ราคาสองฝั่งของเส้นเดียวกัน แล้วเลือกคู่ที่ราคาใกล้กันที่สุด (เส้นหลัก)
+  var A = [], B = [];
+  (values||[]).forEach(function(v){
+    if(v.suspended) return;
+    var o = num(v.odd), hc = num(v.handicap!=null ? v.handicap : (String(v.value).match(/[-+]?\d+(\.\d+)?/)||[])[0]);
+    var item = {o:o, hc:hc, main:!!v.main, v:String(v.value||"")};
+    if(homeRe.test(item.v)) A.push(item); else if(awayRe.test(item.v)) B.push(item);
+  });
+  var best = null;
+  A.forEach(function(a){
+    B.forEach(function(b){
+      if(a.o==null||b.o==null||a.hc==null) return;
+      var same = useAbs ? (b.hc!=null && Math.abs(a.hc)===Math.abs(b.hc)) : (b.hc!=null && a.hc===b.hc);
+      if(!same) return;
+      var score = Math.abs(a.o-b.o) - ((a.main&&b.main)?0.5:0);
+      if(!best || score<best.score) best = {a:a,b:b,score:score};
+    });
+  });
+  return best;
+}
+function parseOdds(item){
+  var out = {ah:null, ou:null, x12:null};
+  (item.odds||[]).forEach(function(bet){
+    var nm = String(bet.name||"");
+    if(/asian handicap/i.test(nm) && !/1st|2nd|half|corner|card/i.test(nm) && !out.ah){
+      var p = pickPair(bet.values, /^home/i, /^away/i, true);
+      if(p){
+        // เส้นของเจ้าบ้าน: ถ้าฝั่งเจ้าบ้านระบุเครื่องหมายไว้ใช้ตามนั้น
+        out.ah = {line:p.a.hc, home:p.a.o, away:p.b.o};
+      }
+    } else if(/over\/?under|goals over|total goals/i.test(nm) && !/1st|2nd|half|corner|card|team|home|away|btts|both/i.test(nm) && !out.ou){
+      var q = pickPair(bet.values, /^over/i, /^under/i, false);
+      if(q) out.ou = {line:q.a.hc, over:q.a.o, under:q.b.o};
+    } else if(/^(match winner|fulltime result|1x2|full time result)/i.test(nm) && !out.x12){
+      var o = {};
+      (bet.values||[]).forEach(function(v){ var n=num(v.odd); if(/home|^1$/i.test(v.value)) o.home=n; else if(/draw|^x$/i.test(v.value)) o.draw=n; else if(/away|^2$/i.test(v.value)) o.away=n; });
+      if(o.home||o.draw||o.away) out.x12 = o;
+    }
+  });
+  return out;
+}
+function parseStats(arr, homeId){
+  var map = {"Shots on Goal":"sot","Shots off Goal":"off","Blocked Shots":"blk","Total Shots":"shots","Corner Kicks":"corners","Ball Possession":"poss","Red Cards":"red","Yellow Cards":"yellow","expected_goals":"xg","Fouls":"fouls","Goalkeeper Saves":"saves"};
+  var res = {h:{}, a:{}};
+  (arr||[]).forEach(function(t){
+    var side = (t.team && t.team.id===homeId) ? "h" : "a";
+    (t.statistics||[]).forEach(function(s){
+      var k = map[s.type]; if(!k) return;
+      var v = s.value;
+      if(v==null) v = (k==="xg"?null:0);
+      else if(typeof v==="string") v = parseFloat(v.replace("%",""));
+      if(v!=null && isNaN(v)) v = 0;
+      res[side][k] = v;
+    });
+  });
+  return res;
+}
+function matchesFilter(m){
+  var f = (cfg.filter||"").toLowerCase().split(",").map(function(x){return x.trim();}).filter(Boolean);
+  if(!f.length) return true;
+  var hay = (m.league+" "+m.country+" "+m.home+" "+m.away).toLowerCase();
+  return f.some(function(k){ return hay.indexOf(k)>=0; });
+}
+
+async function pollApi(){
+  var live = await apiGet("/fixtures?live=all");
+  var list = (live.response||[]).filter(function(x){ return LIVE_ST[x.fixture.status.short]; });
+  var found = {};
+  list.forEach(function(x){
+    var id = x.fixture.id;
+    var prev = matches[id];
+    var m = {id:id, hist:prev?prev.hist:[], odds:prev?prev.odds:{}, stats:prev?prev.stats:{h:{},a:{}}, prevGoals:null};
+    m.league = x.league.name; m.country = x.league.country||"";
+    m.homeId = x.teams.home.id; m.home = x.teams.home.name; m.away = x.teams.away.name;
+    m.minute = x.fixture.status.elapsed||0; m.status = x.fixture.status.short;
+    m.goals = {h:x.goals.home||0, a:x.goals.away||0};
+    found[id] = m;
+  });
+  var keep = Object.keys(found).filter(function(id){ return matchesFilter(found[id]); });
+  var oddsMap = {};
+  try{
+    var od = await apiGet("/odds/live");
+    (od.response||[]).forEach(function(it){ oddsMap[it.fixture.id] = parseOdds(it); });
+  }catch(e){ lastErr = "ราคาสด: "+e.message; }
+  // สถิติทีละไม่เกิน 20 คู่
+  for(var i=0;i<keep.length;i+=20){
+    var ids = keep.slice(i,i+20);
+    try{
+      var st = await apiGet("/fixtures?ids="+ids.join("-"));
+      (st.response||[]).forEach(function(x){
+        var m = found[x.fixture.id]; if(!m) return;
+        m.stats = parseStats(x.statistics, m.homeId);
+      });
+    }catch(e){ lastErr = "สถิติ: "+e.message; }
+  }
+  var next = {};
+  keep.forEach(function(id){
+    var m = found[id];
+    if(oddsMap[id]) m.odds = oddsMap[id]; else if(matches[id]) m.odds = matches[id].odds;
+    next[id] = m;
+  });
+  return next;
+}
+
+/* ---------- โหมดตัวอย่าง (จำลองการแข่งขัน ไม่ใช่ข้อมูลจริง) ---------- */
+var demoState = null;
+function demoInit(){
+  var T = [["แมนฯ บลู","ลอนดอนเอฟซี","พรีเมียร์ลีก (ตัวอย่าง)"],["มาดริด ขาว","กาตาลัน แดง","ลาลีกา (ตัวอย่าง)"],["มิลาน ดำ","ตูริน กระทิง","เซเรีย อา (ตัวอย่าง)"],["มิวนิค แดง","ดอร์ตมุนด์ เหลือง","บุนเดสลีกา (ตัวอย่าง)"],["กรุงเทพ ยูไนเต็ด","บุรีรัมย์ คาสเซิล","ไทยลีก (ตัวอย่าง)"],["โซล ไทเกอร์","โตเกียว บลู","เคลีก (ตัวอย่าง)"]];
+  demoState = T.map(function(t,i){ return demoNew(i+1, t); });
+}
+function demoNew(id, t){
+  return {id:900000+id, home:t[0], away:t[1], league:t[2], t:t, minute:Math.floor(5+Math.random()*60), ah:0.8+Math.random()*0.9, aa:0.8+Math.random()*0.9,
+    mh:1, ma:1, gh:0, ga:0, h:{sot:0,off:0,blk:0,corners:0,red:0,poss:50}, a:{sot:0,off:0,blk:0,corners:0,red:0,poss:50}, warm:true};
+}
+function demoStep(d){
+  d.minute++;
+  if(d.minute>92){ Object.assign(d, demoNew(d.id-900000, d.t), {minute:1, warm:false}); return; }
+  if(Math.random()<0.1){ d.mh = 0.6+Math.random()*1.2; d.ma = 0.6+Math.random()*1.2; }
+  [["h",d.ah*d.mh],["a",d.aa*d.ma]].forEach(function(p){
+    var s=d[p[0]], k=p[1];
+    if(Math.random()<0.15*k) s.off++;
+    if(Math.random()<0.10*k) s.sot++;
+    if(Math.random()<0.05*k) s.blk++;
+    if(Math.random()<0.06*k) s.corners++;
+    if(Math.random()<0.0012) s.red++;
+    if(Math.random()<0.0115*k) { if(p[0]==="h") d.gh++; else d.ga++; s.sot++; }
+  });
+  var tot = d.h.sot+d.h.off+d.a.sot+d.a.off+1;
+  d.h.poss = Math.round(100*(d.h.sot+d.h.off+1)/tot); d.a.poss = 100-d.h.poss;
+}
+function demoPoll(){
+  if(!demoState) demoInit();
+  var out = {};
+  demoState.forEach(function(d){
+    // ทุก 1 รอบโพล = เดินเกมไป 1 นาที
+    demoStep(d);
+    var goals = d.gh+d.ga, rem = Math.max(1,90-d.minute);
+    var e = (d.ah+d.aa)*0.0115*rem*1.1;
+    var line = Math.round((goals+e)*2)/2; if(line<=goals) line = goals+0.5;
+    var ahl = Math.round(-(d.ah*d.mh - d.aa*d.ma)*0.8*4)/4 || 0;
+    var old = matches[d.id];
+    out[d.id] = {id:d.id, hist:old?old.hist:[], prevGoals:old?old.prevGoals:null, league:d.league, country:"", home:d.home, away:d.away,
+      minute:d.minute, status:"LIVE", goals:{h:d.gh,a:d.ga},
+      stats:{h:Object.assign({},d.h,{shots:d.h.sot+d.h.off+d.h.blk}), a:Object.assign({},d.a,{shots:d.a.sot+d.a.off+d.a.blk})},
+      odds:{ah:{line:ahl, home:+(1.82+Math.random()*0.2).toFixed(2), away:+(1.82+Math.random()*0.2).toFixed(2)},
+             ou:{line:line, over:+(1.8+Math.random()*0.25).toFixed(2), under:+(1.8+Math.random()*0.25).toFixed(2)},
+             x12:{home:+(1.5+Math.random()*2).toFixed(2), draw:+(3+Math.random()*1.2).toFixed(2), away:+(1.6+Math.random()*3).toFixed(2)}}};
+  });
+  return out;
+}
+
+/* =========================================================
+   วงจรดึงข้อมูล + แจ้งเตือน
+   ========================================================= */
+async function poll(){
+  if(polling) return; polling = true;
+  try{
+    lastErr = "";
+    var next = cfg.demo ? demoPoll() : await pollApi();
+    var ids = Object.keys(next);
+    ids.forEach(function(id){
+      var m = next[id], old = matches[id];
+      if(old){ m.prevGoals = (old.goals.h+old.goals.a); }
+      m.model = computeModel(m);
+      var W = weighted(m.stats.h)+weighted(m.stats.a);
+      m.hist = (old?old.hist:(m.hist||[])).slice(-40);
+      m.hist.push({minute:m.minute, W:W});
+      checkAlerts(m, old);
+    });
+    matches = next;
+    lastPoll = Date.now(); firstPoll = false;
+  }catch(e){
+    lastErr = e.message || String(e);
+    if(/Failed to fetch|NetworkError/i.test(lastErr)) lastErr = "ติดต่อเซิร์ฟเวอร์ไม่ได้ (เช็กเน็ต หรือกุญแจ API)";
+  }
+  polling = false;
+  render();
+  schedule();
+}
+function schedule(){
+  clearTimeout(pollTimer);
+  var ms = cfg.demo ? 3000 : Math.max(20, cfg.interval)*1000;
+  if(!cfg.demo && reqToday.remain!=null && reqToday.remain<=3){ lastErr = "โควตาวันนี้ใกล้หมด หยุดดึงข้อมูลชั่วคราว"; render(); return; }
+  pollTimer = setTimeout(poll, ms);
+}
+
+function checkAlerts(m, old){
+  var md = m.model, name = m.home+" พบ "+m.away+" ("+m.minute+"')";
+  // ประตูเข้า
+  if(old){
+    var before = old.goals.h+old.goals.a, now = m.goals.h+m.goals.a;
+    if(now>before){
+      pushAlert("goal", "⚽ ประตู! "+m.home+" "+m.goals.h+"-"+m.goals.a+" "+m.away+" นาที "+m.minute, m.id);
+    }
+  }
+  if(firstPoll) { // ครั้งแรกแค่จำสถานะ ไม่ยิงแจ้งเตือนซ้ำซ้อน
+    lastAlert[m.id+":m"] = {t:Date.now(), above: md.p10*100>=cfg.thrMatch};
+    lastAlert[m.id+":h"] = {t:Date.now(), above: md.ph*100>=cfg.thrTeam};
+    lastAlert[m.id+":a"] = {t:Date.now(), above: md.pa*100>=cfg.thrTeam};
+    return;
+  }
+  edge(m.id+":m", md.p10*100, cfg.thrMatch, "🔥 โอกาสเกิดประตูสูง: "+name+" มีโอกาสเกิดประตูใน 10 นาที "+pct(md.p10)+"%", "match", m.id);
+  edge(m.id+":h", md.ph*100, cfg.thrTeam, "🎯 "+m.home+" มีโอกาสยิงประตู "+pct(md.ph)+"% ใน 10 นาที ("+name+")", "team", m.id);
+  edge(m.id+":a", md.pa*100, cfg.thrTeam, "🎯 "+m.away+" มีโอกาสยิงประตู "+pct(md.pa)+"% ใน 10 นาที ("+name+")", "team", m.id);
+}
+function edge(key, val, thr, text, type, id){
+  var st = lastAlert[key] || {t:0, above:false};
+  if(val>=thr){
+    if(!st.above && Date.now()-st.t > 4*60*1000){ pushAlert(type, text, id); st.t = Date.now(); }
+    st.above = true;
+  } else if(val < thr*0.85){ st.above = false; }
+  lastAlert[key] = st;
+}
+function pushAlert(type, text, id){
+  alerts.unshift({t:Date.now(), type:type, text:text, id:id});
+  alerts = alerts.slice(0,80); saveAlerts();
+  if(tab!=="alerts") unread++;
+  toast(text);
+  if(cfg.sound) beep(type==="goal"?2:1);
+  if(cfg.vibrate && navigator.vibrate){ try{ navigator.vibrate(type==="goal"?[200,100,200]:[150]); }catch(e){} }
+  if(cfg.notify) systemNotify(text, type+":"+id);
+}
+var toastT = null;
+function toast(t){
+  var el = document.getElementById("toast"); el.textContent = t; el.style.display = "block";
+  clearTimeout(toastT); toastT = setTimeout(function(){ el.style.display="none"; }, 5000);
+}
+var actx = null;
+function beep(n){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==="suspended") actx.resume();
+    for(var i=0;i<n;i++){
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type="sine"; o.frequency.value = n===2?880:660; o.connect(g); g.connect(actx.destination);
+      var t0 = actx.currentTime + i*0.25;
+      g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.3,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.2);
+      o.start(t0); o.stop(t0+0.22);
+    }
+  }catch(e){}
+}
+async function systemNotify(text, tag){
+  try{
+    if(!("Notification" in window) || Notification.permission!=="granted") return;
+    var reg = await navigator.serviceWorker.ready;
+    reg.showNotification("ส่องบอลสด", {body:text, icon:"icon-192.png", tag:tag, renotify:true, vibrate:[200,100,200]});
+  }catch(e){}
+}
+var wakeLock = null;
+async function setWake(on){
+  try{
+    if(on && "wakeLock" in navigator){ wakeLock = await navigator.wakeLock.request("screen"); }
+    else if(wakeLock){ await wakeLock.release(); wakeLock = null; }
+  }catch(e){}
+}
+
+/* =========================================================
+   หน้าจอ
+   ========================================================= */
+function barColor(p){ return p>=0.45?"#d93025":(p>=0.3?"#f0a800":"#2e9e5b"); }
+function oddsHTML(m){
+  var o = m.odds||{}, h = "";
+  if(o.ah) h += '<div>แฮนดิแคป: เจ้าบ้าน <b>'+fmtLine(o.ah.line)+'</b> @'+o.ah.home+' · เยือน <b>'+fmtLine(-o.ah.line)+'</b> @'+o.ah.away+'</div>';
+  else h += '<div>แฮนดิแคป: <span class="hint">ไม่มีราคา</span></div>';
+  if(o.ou) h += '<div>สูง/ต่ำ <b>'+o.ou.line+'</b>: สูง @'+o.ou.over+' · ต่ำ @'+o.ou.under+'</div>';
+  if(o.x12) h += '<div>1X2: เจ้าบ้าน @'+(o.x12.home||"-")+' · <b>เสมอ @'+(o.x12.draw||"-")+'</b> · เยือน @'+(o.x12.away||"-")+'</div>';
+  return '<div class="odds">'+h+'</div>';
+}
+function statRow(label, a, b, fmt){
+  a = a==null?0:a; b = b==null?0:b;
+  var t = a+b || 1;
+  return '<div class="srow"><div class="l">'+(fmt?fmt(a):a)+'</div><div class="c">'+label+'<div class="sbar"><i style="width:'+(100*a/t)+'%;background:#0d6b3a"></i><i style="width:'+(100*b/t)+'%;background:#c0392b"></i></div></div><div class="rr">'+(fmt?fmt(b):b)+'</div></div>';
+}
+function cardHTML(m){
+  var md = m.model, open = openId===m.id;
+  var hotSide = md.ph>=md.pa ? "h" : "a";
+  var h = '<div class="card" data-id="'+m.id+'">'+
+    '<div class="m-top"><span>'+esc(m.league)+(m.country?' · '+esc(m.country):'')+'</span><span class="min'+(m.status==="HT"?' ht':'')+'">'+(m.status==="HT"?'พักครึ่ง':m.minute+"'")+'</span></div>'+
+    '<div class="teams"><div class="t">'+esc(m.home)+'</div><div class="score">'+m.goals.h+' - '+m.goals.a+'</div><div class="t r">'+esc(m.away)+'</div></div>'+
+    oddsHTML(m)+
+    '<div class="prob"><div class="hint">โอกาสเกิดประตูใน 10 นาทีข้างหน้า</div><div class="big" style="color:'+barColor(md.p10)+'">'+pct(md.p10)+'%</div>'+
+    '<div class="pbar"><i style="width:'+Math.min(100,pct(md.p10)*1.4)+'%;background:'+barColor(md.p10)+'"></i></div>'+
+    '<div class="hint" style="margin-top:3px">ก่อนจบเกมอีกอย่างน้อย 1 ประตู ~'+pct(md.pFT)+'%</div></div>'+
+    '<div class="teamp"><div class="'+(hotSide==="h"&&md.ph*100>=cfg.thrTeam?'hot':'')+'">เจ้าบ้านยิงได้ใน 10 นาที<br><b>'+pct(md.ph)+'%</b></div>'+
+    '<div class="'+(hotSide==="a"&&md.pa*100>=cfg.thrTeam?'hot':'')+'">ทีมเยือนยิงได้ใน 10 นาที<br><b>'+pct(md.pa)+'%</b></div></div>'+
+    '<div class="why">'+md.reasons.map(esc).join(" · ")+'</div>';
+  if(open){
+    var s = m.stats||{h:{},a:{}};
+    h += '<div style="margin-top:10px">'+
+      statRow("ยิงตรงกรอบ", s.h.sot, s.a.sot)+
+      statRow("ยิงนอกกรอบ", s.h.off, s.a.off)+
+      statRow("ถูกบล็อก", s.h.blk, s.a.blk)+
+      statRow("เตะมุม", s.h.corners, s.a.corners)+
+      statRow("ครองบอล", s.h.poss, s.a.poss, function(v){return v+"%";})+
+      (s.h.xg!=null||s.a.xg!=null ? statRow("xG", s.h.xg||0, s.a.xg||0, function(v){return Number(v).toFixed(2);}) : "")+
+      statRow("ใบเหลือง", s.h.yellow, s.a.yellow)+
+      statRow("ใบแดง", s.h.red, s.a.red)+
+      '</div>';
+  }
+  h += '<div class="hint" style="text-align:center;margin-top:6px">'+(open?'▲ ซ่อนสถิติ':'▼ แตะเพื่อดูสถิติ')+'</div></div>';
+  return h;
+}
+function renderLive(){
+  var el = document.getElementById("content"), h = "";
+  if(cfg.demo) h += '<div class="demo">🧪 <b>โหมดตัวอย่าง</b> ข้อมูลเป็นการจำลอง (1 นาทีในเกม = 3 วินาทีจริง) ใช้ลองดูหน้าตาและการแจ้งเตือน ใส่กุญแจ API ในแท็บตั้งค่าเพื่อใช้ข้อมูลจริง</div>';
+  if(lastErr) h += '<div class="warn">⚠️ '+esc(lastErr)+'</div>';
+  var list = Object.keys(matches).map(function(id){return matches[id];});
+  if(!list.length){
+    h += '<div class="card hint">'+(polling||!lastPoll?'กำลังโหลด...':'ตอนนี้ไม่มีคู่ที่กำลังแข่ง (หรือถูกกรองออก)')+'</div>';
+    el.innerHTML = h; return;
+  }
+  list.sort(function(a,b){ return sortBy==="min" ? b.minute-a.minute : b.model.p10-a.model.p10; });
+  h += '<div class="row" style="margin-bottom:8px"><span class="hint">'+list.length+' คู่ · เรียงตาม</span>'+
+    '<button class="btn sm" id="sortBtn">'+(sortBy==="min"?'นาทีที่แข่ง':'โอกาสเกิดประตูสูงสุด')+' ⇅</button></div>';
+  h += list.map(cardHTML).join("");
+  h += '<div class="foot">ค่าความน่าจะเป็นเป็นการประมาณจากสถิติและราคา ไม่ใช่คำแนะนำการเดิมพันและไม่รับประกันผลใดๆ</div>';
+  el.innerHTML = h;
+  var sb = document.getElementById("sortBtn"); if(sb) sb.onclick = function(){ sortBy = sortBy==="min"?"p10":"min"; render(); };
+  el.querySelectorAll(".card[data-id]").forEach(function(c){
+    c.onclick = function(){ var id = c.getAttribute("data-id"); openId = (String(openId)===id)?null:Number(id); render(); };
+  });
+}
+function renderAlerts(){
+  var el = document.getElementById("content"), h = '<div class="row" style="margin-bottom:8px"><span class="hint">แจ้งเตือนล่าสุด</span><button class="btn sm" id="clrAl">ล้างทั้งหมด</button></div>';
+  if(!alerts.length) h += '<div class="card hint">ยังไม่มีการแจ้งเตือน ระบบจะแจ้งเมื่อโอกาสเกิดประตูของคู่หรือของทีมข้ามเกณฑ์ที่ตั้งไว้ และเมื่อมีประตูเข้า</div>';
+  alerts.forEach(function(a){ h += '<div class="al '+a.type+'"><div class="tm">'+hm(a.t)+'</div>'+esc(a.text)+'</div>'; });
+  el.innerHTML = h;
+  document.getElementById("clrAl").onclick = function(){ alerts=[]; saveAlerts(); render(); };
+}
+function renderSettings(){
+  var el = document.getElementById("content");
+  var notifSt = ("Notification" in window) ? Notification.permission : "ไม่รองรับ";
+  var h = '<div class="card"><b>ข้อมูลจริง (API-Football)</b>'+
+    '<div class="hint" style="margin:4px 0 8px">สมัครฟรีที่ dashboard.api-football.com แล้วคัดลอก API Key มาวาง แผนฟรี 100 คำขอ/วัน ใช้ดูสดได้แค่สั้นๆ ถ้าจะใช้ต่อเนื่องควรใช้แผน Pro (7,500 คำขอ/วัน) ระบบใช้ประมาณ 3 คำขอต่อรอบการอัปเดต</div>'+
+    '<label class="lbl">API Key (เก็บไว้ในเครื่องนี้เท่านั้น)</label><input type="password" id="sKey" value="'+esc(cfg.key)+'" autocomplete="off">'+
+    '<div class="row" style="margin-top:8px"><button class="btn pri" id="sSave">บันทึกและใช้ข้อมูลจริง</button><button class="btn" id="sTest">ทดสอบกุญแจ</button></div>'+
+    '<div class="hint" id="sMsg" style="margin-top:6px"></div>'+
+    '<div class="sw"><span>โหมดตัวอย่าง (ข้อมูลจำลอง)</span><input type="checkbox" id="sDemo" '+(cfg.demo?'checked':'')+'></div></div>';
+  h += '<div class="card"><b>การอัปเดตและกรอง</b>'+
+    '<label class="lbl">อัปเดตทุก (วินาที) — ยิ่งถี่ ยิ่งกินโควตา</label><select id="sInt">'+[30,45,60,90,120,180].map(function(v){return '<option value="'+v+'"'+(cfg.interval===v?' selected':'')+'>'+v+'</option>';}).join("")+'</select>'+
+    '<label class="lbl">กรองลีก/ทีม (คั่นด้วยจุลภาค เว้นว่าง = ทุกคู่) เช่น premier, la liga, thailand</label><input type="text" id="sFil" value="'+esc(cfg.filter)+'"></div>';
+  h += '<div class="card"><b>การแจ้งเตือน</b>'+
+    '<label class="lbl">แจ้งเมื่อโอกาสเกิดประตูของคู่ ≥ (%) ใน 10 นาที</label><input type="number" id="sTm" value="'+cfg.thrMatch+'" min="5" max="95">'+
+    '<label class="lbl">แจ้งเมื่อโอกาสยิงประตูของทีมใดทีมหนึ่ง ≥ (%)</label><input type="number" id="sTt" value="'+cfg.thrTeam+'" min="5" max="95">'+
+    '<div class="sw"><span>เสียงเตือน</span><input type="checkbox" id="sSnd" '+(cfg.sound?'checked':'')+'></div>'+
+    '<div class="sw"><span>สั่น</span><input type="checkbox" id="sVib" '+(cfg.vibrate?'checked':'')+'></div>'+
+    '<div class="sw"><span>แจ้งเตือนของระบบ (สถานะ: '+notifSt+')</span><input type="checkbox" id="sNot" '+(cfg.notify?'checked':'')+'></div>'+
+    '<div class="sw"><span>ไม่ให้หน้าจอดับขณะเปิดแอป</span><input type="checkbox" id="sWake" '+(cfg.wake?'checked':'')+'></div>'+
+    '<div class="row" style="margin-top:8px"><button class="btn" id="sBeep">ทดสอบเสียง/แจ้งเตือน</button></div>'+
+    '<div class="hint" style="margin-top:6px">ต้องเปิดแอปค้างไว้จึงจะแจ้งเตือน (ถ้าปิดแอป หรือมือถือหยุดแอปเบื้องหลัง จะไม่แจ้ง)</div></div>';
+  h += '<div class="card"><b>วิธีคำนวณโดยย่อ</b><div class="hint" style="margin-top:4px">นำเส้นสูง/ต่ำสดมาประเมินว่าตลาดคาดว่าจะมีประตูอีกกี่ลูก ปรับด้วยความดุเดือดของเกม (ยิงตรงกรอบ ยิงนอกกรอบ เตะมุม xG และจังหวะ 10 นาทีล่าสุด) แล้วแบ่งให้แต่ละทีมตามราคาแฮนดิแคป สถิติการยิง ผลสกอร์ และใบแดง เป็นสูตรประมาณการที่ยังไม่ได้ทดสอบย้อนหลังกับผลจริง ใช้เป็นข้อมูลประกอบเท่านั้น</div></div>';
+  el.innerHTML = h;
+  var $ = function(i){ return document.getElementById(i); };
+  $("sSave").onclick = function(){ cfg.key = $("sKey").value.trim(); cfg.demo = !cfg.key; $("sDemo").checked = cfg.demo; saveCfg(); matches={}; firstPoll=true; $("sMsg").textContent = cfg.key?"บันทึกแล้ว กำลังดึงข้อมูลจริง":"ไม่มีกุญแจ ใช้โหมดตัวอย่าง"; poll(); };
+  $("sTest").onclick = async function(){
+    var k = $("sKey").value.trim(); if(!k){ $("sMsg").textContent="ใส่กุญแจก่อน"; return; }
+    $("sMsg").textContent = "กำลังทดสอบ...";
+    try{
+      var r = await fetch(API+"/status", {headers:{"x-apisports-key":k}}); var j = await r.json();
+      if(j.response && j.response.subscription){ var rq = j.response.requests||{}; $("sMsg").textContent = "ใช้ได้ แผน: "+(j.response.subscription.plan||"-")+" · ใช้วันนี้ "+(rq.current!=null?rq.current:"-")+"/"+(rq.limit_day!=null?rq.limit_day:"-"); }
+      else $("sMsg").textContent = "กุญแจไม่ถูกต้อง หรือบัญชีมีปัญหา";
+    }catch(e){ $("sMsg").textContent = "ติดต่อไม่ได้: "+e.message; }
+  };
+  $("sDemo").onchange = function(){ cfg.demo = this.checked; if(!cfg.demo && !cfg.key){ cfg.demo = true; this.checked = true; $("sMsg").textContent="ต้องใส่กุญแจก่อนจึงปิดโหมดตัวอย่างได้"; } saveCfg(); matches={}; firstPoll=true; poll(); };
+  $("sInt").onchange = function(){ cfg.interval = Number(this.value); saveCfg(); schedule(); };
+  $("sFil").onchange = function(){ cfg.filter = this.value; saveCfg(); matches={}; firstPoll=true; poll(); };
+  $("sTm").onchange = function(){ cfg.thrMatch = clamp(Number(this.value)||35,5,95); saveCfg(); };
+  $("sTt").onchange = function(){ cfg.thrTeam = clamp(Number(this.value)||22,5,95); saveCfg(); };
+  $("sSnd").onchange = function(){ cfg.sound = this.checked; saveCfg(); if(this.checked) beep(1); };
+  $("sVib").onchange = function(){ cfg.vibrate = this.checked; saveCfg(); if(this.checked && navigator.vibrate) navigator.vibrate(150); };
+  $("sNot").onchange = async function(){
+    cfg.notify = this.checked;
+    if(cfg.notify && "Notification" in window && Notification.permission!=="granted"){
+      var p = await Notification.requestPermission(); if(p!=="granted"){ cfg.notify=false; this.checked=false; toast("ไม่ได้รับอนุญาตแจ้งเตือน เปิดได้ในตั้งค่าของ Chrome"); }
+    }
+    saveCfg(); renderSettings();
+  };
+  $("sWake").onchange = function(){ cfg.wake = this.checked; saveCfg(); setWake(cfg.wake); };
+  $("sBeep").onclick = function(){ pushAlert("match","🔔 ทดสอบการแจ้งเตือน",0); };
+}
+function render(force){
+  var st = document.getElementById("st");
+  var q = cfg.demo ? "" : "<br>คำขอวันนี้ "+reqToday.n+(reqToday.limit?"/"+reqToday.limit:"");
+  st.innerHTML = (cfg.demo?"โหมดตัวอย่าง":"ข้อมูลจริง")+(lastPoll?" · อัปเดต "+hm(lastPoll):"")+q;
+  var bd = document.getElementById("bdg"); bd.style.display = unread>0?"inline":"none"; bd.textContent = unread;
+  if(tab==="live") renderLive(); else if(tab==="alerts") renderAlerts(); else if(force) renderSettings();
+}
+function setTab(t){
+  tab = t; if(t==="alerts") unread = 0;
+  document.getElementById("tLive").className = t==="live"?"on":"";
+  document.getElementById("tAlerts").className = t==="alerts"?"on":"";
+  document.getElementById("tSet").className = t==="set"?"on":"";
+  render(true); window.scrollTo(0,0);
+}
+document.getElementById("tLive").onclick = function(){ setTab("live"); };
+document.getElementById("tAlerts").onclick = function(){ setTab("alerts"); };
+document.getElementById("tSet").onclick = function(){ setTab("set"); };
+document.addEventListener("visibilitychange", function(){
+  if(!document.hidden){
+    if(cfg.wake) setWake(true);
+    if(Date.now()-lastPoll > (cfg.demo?4000:cfg.interval*1000)) poll();
+  }
+});
+document.addEventListener("click", function(){ try{ if(actx && actx.state==="suspended") actx.resume(); }catch(e){} }, {once:false});
+
+loadAll();
+render();
+poll();
+if(cfg.wake) setWake(true);
+if("serviceWorker" in navigator){ window.addEventListener("load", function(){ try{ navigator.serviceWorker.register("sw.js"); }catch(e){} }); }
+</script>
+</body>
+</html>
