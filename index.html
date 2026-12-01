@@ -54,6 +54,14 @@ label.lbl{display:block;font-size:13px;color:#5c6b63;margin:10px 0 4px}
 .al{border-left:5px solid #0d6b3a;padding:8px 10px;margin-bottom:8px;background:#fff;border-radius:10px}
 .al.goal{border-color:#d93025}.al.team{border-color:#f0a800}.al.rule{border-color:#7b3fe4}
 .card.rule{outline:3px solid #7b3fe4}
+.card.cmp{padding:9px 10px;margin-bottom:6px}
+.cmp-row{display:grid;grid-template-columns:40px 1fr auto 1fr 48px;gap:6px;align-items:center}
+.cmp-row .min{text-align:center;padding:2px 0}
+.cmp-row .tn{font-size:14px;font-weight:700;word-break:break-word;line-height:1.2}
+.cmp-row .tn.r{text-align:right}
+.cmp-row .sc{font-size:18px;font-weight:800;white-space:nowrap}
+.cmp-row .pp{font-size:17px;font-weight:800;text-align:right}
+.cmp-sub{font-size:12px;color:#5c6b63;margin-top:3px;padding-left:46px}
 .rbanner{background:#efe6ff;border-radius:10px;padding:7px 9px;font-size:13px;margin:6px 0;color:#3b1d86}
 .cond{border:1px solid #d5e0d9;border-radius:12px;padding:8px;margin-top:8px;background:#fafcfb}
 .cond.off{opacity:.55}
@@ -87,7 +95,7 @@ label.lbl{display:block;font-size:13px;color:#5c6b63;margin:10px 0 4px}
    ค่าตั้งต้น / การเก็บข้อมูล
    ========================================================= */
 var CFG_KEY = "ball.cfg.v1", AL_KEY = "ball.alerts.v1", REQ_KEY = "ball.req.v1";
-var cfg = {key:"", demo:true, interval:60, thrMatch:35, thrTeam:22, sound:true, vibrate:true, notify:false, wake:false, filter:"", follow:[], noIds:false, needStats:true, goalAll:true, rules:{on:true, mode:"all", minMin:0, maxMin:90, conds:[{metric:"sot",side:"any",val:4,on:false},{metric:"corners",side:"sum",val:6,on:false},{metric:"poss",side:"any",val:60,on:false},{metric:"inbox",side:"any",val:5,on:false}]}};
+var cfg = {key:"", demo:true, interval:60, thrMatch:35, thrTeam:22, sound:true, vibrate:true, notify:false, wake:false, filter:"", follow:[], noIds:false, needStats:true, goalAll:true, rules:{on:true, mode:"all", period:"all", halfOnly:false, minMin:0, maxMin:90, conds:[{metric:"sot",side:"any",val:4,on:false},{metric:"corners",side:"sum",val:6,on:false},{metric:"poss",side:"any",val:60,on:false},{metric:"inbox",side:"any",val:5,on:false}]}};
 var paused = false, pollN = 0;
 var alerts = [], unread = 0, tab = "live", openId = null, sortBy = "p10";
 var matches = {};              // id -> match
@@ -476,6 +484,12 @@ function ruleVal(m, c){
   } else { vh = h[c.metric]; va = a[c.metric]; }
   if(vh==null && va==null) return null;
   vh = vh||0; va = va||0;
+  if(cfg.rules.period==="2h" && cfg.rules.halfOnly && m.half1 && !def.pct){
+    var f = m.half1, fh, fa;
+    if(c.metric==="shots"){ fh=f.h.shots!=null?f.h.shots:(f.h.sot||0)+(f.h.off||0)+(f.h.blk||0); fa=f.a.shots!=null?f.a.shots:(f.a.sot||0)+(f.a.off||0)+(f.a.blk||0); }
+    else { fh=f.h[c.metric]||0; fa=f.a[c.metric]||0; }
+    vh = Math.max(0, vh-fh); va = Math.max(0, va-fa);
+  }
   if(c.side==="sum" && !def.pct) return {v:vh+va, who:""};
   return vh>=va ? {v:vh, who:m.home} : {v:va, who:m.away};
 }
@@ -483,7 +497,12 @@ function evalRules(m){
   var R = cfg.rules; if(!R || !R.on || !m.model) return null;
   var conds = (R.conds||[]).filter(function(c){ return c.on; });
   if(!conds.length) return null;
-  if(m.minute<(R.minMin||0) || m.minute>(R.maxMin==null?90:R.maxMin)) return null;
+  var lo = 0, hi = 200;
+  if(R.period==="1h"){ hi = 45; if(m.status!=="1H" && m.status!=="HT" && m.status!=="LIVE") return null; }
+  else if(R.period==="2h"){ lo = 46; }
+  else if(R.period==="custom"){ lo = R.minMin||0; hi = R.maxMin==null?90:R.maxMin; }
+  if(R.period==="2h" && m.status==="HT") return null;
+  if(m.minute<lo || m.minute>hi) return null;
   var parts = [], okN = 0;
   conds.forEach(function(c){
     var r = ruleVal(m, c), def = RULE_METRICS[c.metric];
@@ -601,6 +620,15 @@ function statRow(label, a, b, fmt){
 }
 function cardHTML(m){
   var md = m.model, open = openId===m.id;
+  if(!open){
+    var hotT = (md.ph*100>=cfg.thrTeam || md.pa*100>=cfg.thrTeam);
+    return '<div class="card cmp'+(m.rule?' rule':'')+'" data-id="'+m.id+'"><div class="cmp-row">'+
+      '<span class="min'+(m.status==="HT"?' ht':'')+'">'+(m.status==="HT"?'พัก':m.minute+"'")+'</span>'+
+      '<div class="tn">'+esc(m.home)+'</div><div class="sc">'+m.goals.h+' - '+m.goals.a+'</div><div class="tn r">'+esc(m.away)+'</div>'+
+      '<div class="pp" style="color:'+barColor(md.p10)+'">'+pct(md.p10)+'%</div></div>'+
+      (m.rule ? '<div class="cmp-sub" style="color:#3b1d86">📌 '+m.rule.parts.map(esc).join(" · ")+'</div>' : (hotT ? '<div class="cmp-sub">🎯 มีทีมที่โอกาสยิงสูง</div>' : ''))+
+      '</div>';
+  }
   var hotSide = md.ph>=md.pa ? "h" : "a";
   var h = '<div class="card'+(m.rule?' rule':'')+'" data-id="'+m.id+'">'+
     (m.rule ? '<div class="rbanner">📌 <b>เข้าเงื่อนไขที่ตั้งไว้</b><br>'+m.rule.parts.map(esc).join(" · ")+'</div>' : '')+
@@ -639,7 +667,7 @@ function cardHTML(m){
       statRow("ใบแดง", s.h.red, s.a.red)+hf+
       '</div>';
   }
-  h += '<div class="hint" style="text-align:center;margin-top:6px">'+(open?'▲ ซ่อนสถิติ':'▼ แตะเพื่อดูสถิติ')+'</div></div>';
+  h += '<div class="hint" style="text-align:center;margin-top:6px">'+(open?'▲ ย่อกลับ':'▼ แตะเพื่อดูสถิติ')+'</div></div>';
   return h;
 }
 function renderLive(){
@@ -658,7 +686,7 @@ function renderLive(){
     '<button class="btn sm" id="sortBtn">'+(sortBy==="min"?'นาทีที่แข่ง':'โอกาสเกิดประตูสูงสุด')+' ⇅</button>'+
     '<button class="btn sm" id="pauseBtn">'+(paused?'▶ เล่นต่อ':'⏸ หยุดดึง')+'</button>'+
     '<button class="btn sm" id="refBtn">🔄 รีเฟรช</button></div>'+
-    (cfg.noIds && !cfg.demo ? '<div class="demo">แผนฟรีดึงสถิติได้ทีละคู่ ตอนนี้แอปใช้ราคาอย่างเดียว กด "📊 ติดตามสถิติ" ที่คู่ที่สนใจ (ไม่เกิน 5 คู่) เพื่อให้วิเคราะห์ละเอียดขึ้น</div>' : '');
+    (cfg.noIds && !cfg.demo ? '<div class="demo">แผนฟรีดึงสถิติได้ทีละคู่ ตอนนี้แอปใช้ราคาอย่างเดียว แตะคู่ที่สนใจเพื่อขยาย แล้วกด "📊 ติดตามสถิติ" (ไม่เกิน 5 คู่) เพื่อให้วิเคราะห์ละเอียดขึ้น</div>' : '');
   h += list.map(cardHTML).join("");
   h += '<div class="foot">ค่าความน่าจะเป็นเป็นการประมาณจากสถิติและราคา ไม่ใช่คำแนะนำการเดิมพันและไม่รับประกันผลใดๆ</div>';
   el.innerHTML = h;
@@ -692,7 +720,9 @@ function renderRules(){
     '<div class="hint" style="margin:4px 0 6px">ติ๊กเปิดเงื่อนไขที่ต้องการ แล้วใส่ตัวเลขขั้นต่ำ เมื่อคู่ไหนเข้าเงื่อนไข ระบบจะแจ้งเตือนและดันคู่นั้นขึ้นไว้บนสุดของหน้า "คู่สด"</div>'+
     '<div class="sw"><span>เปิดใช้เงื่อนไข</span><input type="checkbox" id="rOn" '+(R.on?'checked':'')+'></div>'+
     '<label class="lbl">ต้องเข้า</label><select id="rMode"><option value="all"'+(R.mode==="all"?' selected':'')+'>ครบทุกข้อที่ติ๊ก</option><option value="any"'+(R.mode==="any"?' selected':'')+'>ข้อใดข้อหนึ่ง</option></select>'+
-    '<label class="lbl">ช่วงนาทีที่ให้ตรวจ</label><div class="row"><input type="number" id="rMin" value="'+(R.minMin||0)+'" min="0" max="120" style="width:46%"><span>ถึง</span><input type="number" id="rMax" value="'+(R.maxMin==null?90:R.maxMin)+'" min="1" max="130" style="width:46%"></div>'+
+    '<label class="lbl">ช่วงเวลาที่ให้ตรวจ</label><select id="rPer">'+[["all","ทั้งเกม"],["1h","ครึ่งแรก (นาที 1–45)"],["2h","ครึ่งหลัง (นาที 46 ขึ้นไป)"],["custom","กำหนดนาทีเอง"]].map(function(o){return '<option value="'+o[0]+'"'+(R.period===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join("")+'</select>'+
+    (R.period==="custom" ? '<div class="row" style="margin-top:8px;flex-wrap:nowrap"><input type="number" id="rMin" value="'+(R.minMin||0)+'" min="0" max="120"><span>ถึง</span><input type="number" id="rMax" value="'+(R.maxMin==null?90:R.maxMin)+'" min="1" max="130"></div>' : '')+
+    (R.period==="2h" ? '<div class="sw"><span>นับสถิติเฉพาะครึ่งหลัง (ไม่รวมครึ่งแรก)</span><input type="checkbox" id="rHalf" '+(R.halfOnly?'checked':'')+'></div><div class="hint">ใช้ได้เมื่อแอปเก็บสถิติตอนพักครึ่งไว้ได้ (ต้องเปิดแอปค้างไว้ตั้งแต่ก่อนหมดครึ่งแรก) ตัวเลข % ใช้ค่ารวมทั้งเกม</div>' : '')+
     '<div class="hint" style="margin-top:8px">ตอนนี้เข้าเงื่อนไข <b>'+nHit+'</b> คู่</div></div>';
   (R.conds||[]).forEach(function(c,i){
     var def = RULE_METRICS[c.metric] || RULE_METRICS.sot;
@@ -709,8 +739,10 @@ function renderRules(){
   var changed = function(){ saveCfg(); reevalRules(); };
   $("rOn").onchange = function(){ R.on = this.checked; changed(); renderRules(); };
   $("rMode").onchange = function(){ R.mode = this.value; changed(); renderRules(); };
-  $("rMin").onchange = function(){ R.minMin = clamp(Number(this.value)||0,0,120); changed(); renderRules(); };
-  $("rMax").onchange = function(){ R.maxMin = clamp(Number(this.value)||90,1,130); changed(); renderRules(); };
+  $("rPer").onchange = function(){ R.period = this.value; changed(); renderRules(); };
+  if($("rMin")) $("rMin").onchange = function(){ R.minMin = clamp(Number(this.value)||0,0,120); changed(); renderRules(); };
+  if($("rMax")) $("rMax").onchange = function(){ R.maxMin = clamp(Number(this.value)||90,1,130); changed(); renderRules(); };
+  if($("rHalf")) $("rHalf").onchange = function(){ R.halfOnly = this.checked; changed(); renderRules(); };
   $("cAdd").onclick = function(){ R.conds.push({metric:"sot",side:"any",val:3,on:true}); changed(); renderRules(); };
   el.querySelectorAll(".cond").forEach(function(box){
     var i = Number(box.getAttribute("data-i")), c = R.conds[i];
