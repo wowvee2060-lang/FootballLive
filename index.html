@@ -80,7 +80,8 @@ label.lbl{display:block;font-size:13px;color:#5c6b63;margin:10px 0 4px}
    ค่าตั้งต้น / การเก็บข้อมูล
    ========================================================= */
 var CFG_KEY = "ball.cfg.v1", AL_KEY = "ball.alerts.v1", REQ_KEY = "ball.req.v1";
-var cfg = {key:"", demo:true, interval:60, thrMatch:35, thrTeam:22, sound:true, vibrate:true, notify:false, wake:false, filter:""};
+var cfg = {key:"", demo:true, interval:60, thrMatch:35, thrTeam:22, sound:true, vibrate:true, notify:false, wake:false, filter:"", follow:[], noIds:false, needStats:true, goalAll:true};
+var paused = false, pollN = 0;
 var alerts = [], unread = 0, tab = "live", openId = null, sortBy = "p10";
 var matches = {};              // id -> match
 var lastAlert = {};            // key -> {t, above}
@@ -191,7 +192,15 @@ function computeModel(m){
   var a1 = s*fh, a2 = (1-s)*fa, nrm = a1+a2;
   var shareH = a1/nrm, shareA = a2/nrm;
   var ph = 1 - Math.exp(-lam10*shareH), pa = 1 - Math.exp(-lam10*shareA);
-  return {p10:p10, pFT:pFT, ph:ph, pa:pa, lam:lam, rate:r, reasons:reasons, stat:stat, rem:rem};
+  var rpm = lam/rem, p1H = null, p2H;
+  if(m.status==="1H" || (minute<=45 && m.status!=="HT" && m.status!=="2H")){
+    var rem1 = Math.max(1, 45-minute+2);
+    p1H = 1 - Math.exp(-rpm*rem1*0.9);
+    p2H = 1 - Math.exp(-rpm*47*1.1);
+  } else if(m.status==="HT"){
+    p2H = 1 - Math.exp(-rpm*47*1.1);
+  } else p2H = pFT;
+  return {p10:p10, pFT:pFT, p1H:p1H, p2H:p2H, ph:ph, pa:pa, lam:lam, rate:r, reasons:reasons, stat:stat, rem:rem};
 }
 
 /* =========================================================
@@ -236,19 +245,20 @@ function pickPair(values, homeRe, awayRe, useAbs){
   return best;
 }
 function parseOdds(item){
-  var out = {ah:null, ou:null, x12:null};
+  var out = {ah:null, ou:null, x12:null, ah1:null, ou1:null, ah2:null, ou2:null};
   (item.odds||[]).forEach(function(bet){
     var nm = String(bet.name||"");
-    if(/asian handicap/i.test(nm) && !/1st|2nd|half|corner|card/i.test(nm) && !out.ah){
+    if(/corner|card|booking|team|btts|both|exact|odd\/even|result\//i.test(nm) && !/^(match winner|fulltime result)/i.test(nm)) return;
+    var half = /1st|first/i.test(nm) ? "1" : (/2nd|second/i.test(nm) ? "2" : "");
+    if(/asian handicap/i.test(nm)){
+      var key = "ah"+half; if(out[key]) return;
       var p = pickPair(bet.values, /^home/i, /^away/i, true);
-      if(p){
-        // เส้นของเจ้าบ้าน: ถ้าฝั่งเจ้าบ้านระบุเครื่องหมายไว้ใช้ตามนั้น
-        out.ah = {line:p.a.hc, home:p.a.o, away:p.b.o};
-      }
-    } else if(/over\/?under|goals over|total goals/i.test(nm) && !/1st|2nd|half|corner|card|team|home|away|btts|both/i.test(nm) && !out.ou){
+      if(p) out[key] = {line:p.a.hc, home:p.a.o, away:p.b.o};
+    } else if(/over\/?under|goals over|total goals/i.test(nm)){
+      var key2 = "ou"+half; if(out[key2]) return;
       var q = pickPair(bet.values, /^over/i, /^under/i, false);
-      if(q) out.ou = {line:q.a.hc, over:q.a.o, under:q.b.o};
-    } else if(/^(match winner|fulltime result|1x2|full time result)/i.test(nm) && !out.x12){
+      if(q) out[key2] = {line:q.a.hc, over:q.a.o, under:q.b.o};
+    } else if(!half && /^(match winner|fulltime result|1x2|full time result)/i.test(nm) && !out.x12){
       var o = {};
       (bet.values||[]).forEach(function(v){ var n=num(v.odd); if(/home|^1$/i.test(v.value)) o.home=n; else if(/draw|^x$/i.test(v.value)) o.draw=n; else if(/away|^2$/i.test(v.value)) o.away=n; });
       if(o.home||o.draw||o.away) out.x12 = o;
@@ -286,7 +296,9 @@ async function pollApi(){
   list.forEach(function(x){
     var id = x.fixture.id;
     var prev = matches[id];
-    var m = {id:id, hist:prev?prev.hist:[], odds:prev?prev.odds:{}, stats:prev?prev.stats:{h:{},a:{}}, prevGoals:null};
+    var m = {id:id, hist:prev?prev.hist:[], odds:prev?prev.odds:{}, stats:prev?prev.stats:{h:{},a:{}}, prevGoals:null,
+      half1:prev?prev.half1:null, ht:prev?prev.ht:null, statsPoll:prev?prev.statsPoll:-99};
+    if(x.score && x.score.halftime && x.score.halftime.home!=null) m.ht = {h:x.score.halftime.home, a:x.score.halftime.away};
     m.league = x.league.name; m.country = x.league.country||"";
     m.homeId = x.teams.home.id; m.home = x.teams.home.name; m.away = x.teams.away.name;
     m.minute = x.fixture.status.elapsed||0; m.status = x.fixture.status.short;
@@ -299,16 +311,33 @@ async function pollApi(){
     var od = await apiGet("/odds/live");
     (od.response||[]).forEach(function(it){ oddsMap[it.fixture.id] = parseOdds(it); });
   }catch(e){ lastErr = "ราคาสด: "+e.message; }
-  // สถิติทีละไม่เกิน 20 คู่
-  for(var i=0;i<keep.length;i+=20){
-    var ids = keep.slice(i,i+20);
-    try{
-      var st = await apiGet("/fixtures?ids="+ids.join("-"));
-      (st.response||[]).forEach(function(x){
-        var m = found[x.fixture.id]; if(!m) return;
-        m.stats = parseStats(x.statistics, m.homeId);
-      });
-    }catch(e){ lastErr = "สถิติ: "+e.message; }
+  // สถิติ: แผนเสียเงินดึงทีละ 20 คู่ได้ แผนฟรีดึงได้ทีละคู่เท่านั้น (คู่ที่ติดตาม/เปิดดู)
+  if(!cfg.noIds){
+    for(var i=0;i<keep.length;i+=20){
+      var ids = keep.slice(i,i+20);
+      try{
+        var st = await apiGet("/fixtures?ids="+ids.join("-"));
+        (st.response||[]).forEach(function(x){
+          var m = found[x.fixture.id]; if(!m) return;
+          m.stats = parseStats(x.statistics, m.homeId); m.statsPoll = pollN;
+        });
+      }catch(e){
+        if(/ids parameter/i.test(e.message||"")){ cfg.noIds = true; saveCfg(); break; }
+        lastErr = "สถิติ: "+e.message;
+      }
+    }
+  }
+  if(cfg.noIds){
+    var want = (cfg.follow||[]).filter(function(id){ return found[id]; });
+    if(openId!=null && found[openId] && want.indexOf(openId)<0) want.push(openId);
+    want = want.filter(function(id){ return keep.indexOf(String(id))>=0; }).slice(0,5);
+    for(var k=0;k<want.length;k++){
+      try{
+        var r1 = await apiGet("/fixtures/statistics?fixture="+want[k]);
+        var mm = found[want[k]]; mm.stats = parseStats(r1.response, mm.homeId); mm.statsPoll = pollN;
+      }catch(e){ lastErr = "สถิติ: "+e.message; }
+    }
+    keep.forEach(function(id){ var mm = found[id]; if(pollN - (mm.statsPoll||-99) > 2) mm.stats = {h:{},a:{}}; });
   }
   var next = {};
   keep.forEach(function(id){
@@ -356,11 +385,13 @@ function demoPoll(){
     var line = Math.round((goals+e)*2)/2; if(line<=goals) line = goals+0.5;
     var ahl = Math.round(-(d.ah*d.mh - d.aa*d.ma)*0.8*4)/4 || 0;
     var old = matches[d.id];
-    out[d.id] = {id:d.id, hist:old?old.hist:[], prevGoals:old?old.prevGoals:null, league:d.league, country:"", home:d.home, away:d.away,
+    out[d.id] = {id:d.id, hist:old?old.hist:[], prevGoals:old?old.prevGoals:null, half1:old&&old.minute<=d.minute?old.half1:null, ht:old&&old.minute<=d.minute?old.ht:null, league:d.league, country:"", home:d.home, away:d.away,
       minute:d.minute, status:"LIVE", goals:{h:d.gh,a:d.ga},
       stats:{h:Object.assign({},d.h,{shots:d.h.sot+d.h.off+d.h.blk}), a:Object.assign({},d.a,{shots:d.a.sot+d.a.off+d.a.blk})},
       odds:{ah:{line:ahl, home:+(1.82+Math.random()*0.2).toFixed(2), away:+(1.82+Math.random()*0.2).toFixed(2)},
              ou:{line:line, over:+(1.8+Math.random()*0.25).toFixed(2), under:+(1.8+Math.random()*0.25).toFixed(2)},
+             ah1:d.minute<45?{line:Math.round(ahl*0.5*4)/4||0, home:1.9, away:1.9}:null,
+             ou1:d.minute<45?{line:goals+0.5>1.5?goals+0.5:1.0, over:1.85, under:1.95}:null,
              x12:{home:+(1.5+Math.random()*2).toFixed(2), draw:+(3+Math.random()*1.2).toFixed(2), away:+(1.6+Math.random()*3).toFixed(2)}}};
   });
   return out;
@@ -373,11 +404,16 @@ async function poll(){
   if(polling) return; polling = true;
   try{
     lastErr = "";
+    pollN++;
     var next = cfg.demo ? demoPoll() : await pollApi();
     var ids = Object.keys(next);
     ids.forEach(function(id){
       var m = next[id], old = matches[id];
       if(old){ m.prevGoals = (old.goals.h+old.goals.a); }
+      if(!m.half1 && hasStats(m) && (m.status==="HT" || (old && old.minute<45 && m.minute>=45))){
+        m.half1 = JSON.parse(JSON.stringify(m.stats));
+        if(!m.ht) m.ht = {h:m.goals.h, a:m.goals.a};
+      }
       m.model = computeModel(m);
       var W = weighted(m.stats.h)+weighted(m.stats.a);
       m.hist = (old?old.hist:(m.hist||[])).slice(-40);
@@ -396,6 +432,7 @@ async function poll(){
 }
 function schedule(){
   clearTimeout(pollTimer);
+  if(paused) return;
   var ms = cfg.demo ? 3000 : Math.max(20, cfg.interval)*1000;
   if(!cfg.demo && reqToday.remain!=null && reqToday.remain<=3){ lastErr = "โควตาวันนี้ใกล้หมด หยุดดึงข้อมูลชั่วคราว"; render(); return; }
   pollTimer = setTimeout(poll, ms);
@@ -406,7 +443,7 @@ function checkAlerts(m, old){
   // ประตูเข้า
   if(old){
     var before = old.goals.h+old.goals.a, now = m.goals.h+m.goals.a;
-    if(now>before){
+    if(now>before && (cfg.goalAll || (cfg.follow||[]).indexOf(m.id)>=0 || cfg.demo)){
       pushAlert("goal", "⚽ ประตู! "+m.home+" "+m.goals.h+"-"+m.goals.a+" "+m.away+" นาที "+m.minute, m.id);
     }
   }
@@ -416,6 +453,7 @@ function checkAlerts(m, old){
     lastAlert[m.id+":a"] = {t:Date.now(), above: md.pa*100>=cfg.thrTeam};
     return;
   }
+  if(cfg.needStats && !md.stat) return;
   edge(m.id+":m", md.p10*100, cfg.thrMatch, "🔥 โอกาสเกิดประตูสูง: "+name+" มีโอกาสเกิดประตูใน 10 นาที "+pct(md.p10)+"%", "match", m.id);
   edge(m.id+":h", md.ph*100, cfg.thrTeam, "🎯 "+m.home+" มีโอกาสยิงประตู "+pct(md.ph)+"% ใน 10 นาที ("+name+")", "team", m.id);
   edge(m.id+":a", md.pa*100, cfg.thrTeam, "🎯 "+m.away+" มีโอกาสยิงประตู "+pct(md.pa)+"% ใน 10 นาที ("+name+")", "team", m.id);
@@ -481,6 +519,13 @@ function oddsHTML(m){
   else h += '<div>แฮนดิแคป: <span class="hint">ไม่มีราคา</span></div>';
   if(o.ou) h += '<div>สูง/ต่ำ <b>'+o.ou.line+'</b>: สูง @'+o.ou.over+' · ต่ำ @'+o.ou.under+'</div>';
   if(o.x12) h += '<div>1X2: เจ้าบ้าน @'+(o.x12.home||"-")+' · <b>เสมอ @'+(o.x12.draw||"-")+'</b> · เยือน @'+(o.x12.away||"-")+'</div>';
+  function ln(lbl, a, u){
+    var t = "";
+    if(a) t += 'แฮนดิแคป <b>'+fmtLine(a.line)+'</b> @'+a.home+'/@'+a.away;
+    if(u) t += (t?' · ':'')+'สูง/ต่ำ <b>'+u.line+'</b> @'+u.over+'/@'+u.under;
+    return t ? '<div><span class="hint">'+lbl+':</span> '+t+'</div>' : '';
+  }
+  h += ln("ครึ่งแรก", o.ah1, o.ou1) + ln("ครึ่งหลัง", o.ah2, o.ou2);
   return '<div class="odds">'+h+'</div>';
 }
 function statRow(label, a, b, fmt){
@@ -498,11 +543,24 @@ function cardHTML(m){
     '<div class="prob"><div class="hint">โอกาสเกิดประตูใน 10 นาทีข้างหน้า</div><div class="big" style="color:'+barColor(md.p10)+'">'+pct(md.p10)+'%</div>'+
     '<div class="pbar"><i style="width:'+Math.min(100,pct(md.p10)*1.4)+'%;background:'+barColor(md.p10)+'"></i></div>'+
     '<div class="hint" style="margin-top:3px">ก่อนจบเกมอีกอย่างน้อย 1 ประตู ~'+pct(md.pFT)+'%</div></div>'+
+    '<div class="teamp">'+
+      (md.p1H!=null ? '<div>ก่อนหมดครึ่งแรก<br><b>'+pct(md.p1H)+'%</b></div>' : '<div>ครึ่งแรก<br><b>'+(m.ht?m.ht.h+' - '+m.ht.a:'จบแล้ว')+'</b></div>')+
+      '<div>'+(m.minute>45||m.status==="HT"?'ครึ่งหลัง (ที่เหลือ)':'ครึ่งหลังทั้งครึ่ง')+'<br><b>'+pct(md.p2H)+'%</b></div></div>'+
     '<div class="teamp"><div class="'+(hotSide==="h"&&md.ph*100>=cfg.thrTeam?'hot':'')+'">เจ้าบ้านยิงได้ใน 10 นาที<br><b>'+pct(md.ph)+'%</b></div>'+
     '<div class="'+(hotSide==="a"&&md.pa*100>=cfg.thrTeam?'hot':'')+'">ทีมเยือนยิงได้ใน 10 นาที<br><b>'+pct(md.pa)+'%</b></div></div>'+
-    '<div class="why">'+md.reasons.map(esc).join(" · ")+'</div>';
+    '<div class="why">'+md.reasons.map(esc).join(" · ")+'</div>'+
+    (cfg.noIds && !cfg.demo ? '<div style="margin-top:8px"><button class="btn sm" data-follow="'+m.id+'">'+((cfg.follow||[]).indexOf(m.id)>=0?'✓ กำลังติดตามสถิติ (แตะเพื่อเลิก)':'📊 ติดตามสถิติคู่นี้ (ใช้ 1 คำขอ/รอบ)')+'</button></div>' : '');
   if(open){
     var s = m.stats||{h:{},a:{}};
+    var hf = "";
+    if(m.half1){
+      var f1 = m.half1, k2 = [["sot","ยิงตรงกรอบ"],["off","ยิงนอกกรอบ"],["corners","เตะมุม"]];
+      hf += '<div class="hint" style="margin-top:8px">แยกครึ่งแรก / ครึ่งหลัง'+(m.ht?' (ประตูครึ่งแรก '+m.ht.h+'-'+m.ht.a+' · ครึ่งหลัง '+(m.goals.h-m.ht.h)+'-'+(m.goals.a-m.ht.a)+')':'')+'</div>';
+      k2.forEach(function(k){
+        hf += statRow(k[1]+" (ครึ่งแรก)", f1.h[k[0]]||0, f1.a[k[0]]||0);
+        hf += statRow(k[1]+" (ครึ่งหลัง)", Math.max(0,(s.h[k[0]]||0)-(f1.h[k[0]]||0)), Math.max(0,(s.a[k[0]]||0)-(f1.a[k[0]]||0)));
+      });
+    } else if(m.ht){ hf += '<div class="hint" style="margin-top:8px">ประตูครึ่งแรก '+m.ht.h+'-'+m.ht.a+' · ครึ่งหลัง '+(m.goals.h-m.ht.h)+'-'+(m.goals.a-m.ht.a)+'</div>'; }
     h += '<div style="margin-top:10px">'+
       statRow("ยิงตรงกรอบ", s.h.sot, s.a.sot)+
       statRow("ยิงนอกกรอบ", s.h.off, s.a.off)+
@@ -511,7 +569,7 @@ function cardHTML(m){
       statRow("ครองบอล", s.h.poss, s.a.poss, function(v){return v+"%";})+
       (s.h.xg!=null||s.a.xg!=null ? statRow("xG", s.h.xg||0, s.a.xg||0, function(v){return Number(v).toFixed(2);}) : "")+
       statRow("ใบเหลือง", s.h.yellow, s.a.yellow)+
-      statRow("ใบแดง", s.h.red, s.a.red)+
+      statRow("ใบแดง", s.h.red, s.a.red)+hf+
       '</div>';
   }
   h += '<div class="hint" style="text-align:center;margin-top:6px">'+(open?'▲ ซ่อนสถิติ':'▼ แตะเพื่อดูสถิติ')+'</div></div>';
@@ -528,11 +586,25 @@ function renderLive(){
   }
   list.sort(function(a,b){ return sortBy==="min" ? b.minute-a.minute : b.model.p10-a.model.p10; });
   h += '<div class="row" style="margin-bottom:8px"><span class="hint">'+list.length+' คู่ · เรียงตาม</span>'+
-    '<button class="btn sm" id="sortBtn">'+(sortBy==="min"?'นาทีที่แข่ง':'โอกาสเกิดประตูสูงสุด')+' ⇅</button></div>';
+    '<button class="btn sm" id="sortBtn">'+(sortBy==="min"?'นาทีที่แข่ง':'โอกาสเกิดประตูสูงสุด')+' ⇅</button>'+
+    '<button class="btn sm" id="pauseBtn">'+(paused?'▶ เล่นต่อ':'⏸ หยุดดึง')+'</button>'+
+    '<button class="btn sm" id="refBtn">🔄 รีเฟรช</button></div>'+
+    (cfg.noIds && !cfg.demo ? '<div class="demo">แผนฟรีดึงสถิติได้ทีละคู่ ตอนนี้แอปใช้ราคาอย่างเดียว กด "📊 ติดตามสถิติ" ที่คู่ที่สนใจ (ไม่เกิน 5 คู่) เพื่อให้วิเคราะห์ละเอียดขึ้น</div>' : '');
   h += list.map(cardHTML).join("");
   h += '<div class="foot">ค่าความน่าจะเป็นเป็นการประมาณจากสถิติและราคา ไม่ใช่คำแนะนำการเดิมพันและไม่รับประกันผลใดๆ</div>';
   el.innerHTML = h;
   var sb = document.getElementById("sortBtn"); if(sb) sb.onclick = function(){ sortBy = sortBy==="min"?"p10":"min"; render(); };
+  var pb = document.getElementById("pauseBtn"); if(pb) pb.onclick = function(){ paused = !paused; if(paused){ clearTimeout(pollTimer); } else poll(); render(); };
+  var rb = document.getElementById("refBtn"); if(rb) rb.onclick = function(){ clearTimeout(pollTimer); poll(); };
+  el.querySelectorAll("[data-follow]").forEach(function(b){
+    b.onclick = function(ev){
+      ev.stopPropagation();
+      var id = Number(b.getAttribute("data-follow")); cfg.follow = cfg.follow||[];
+      var ix = cfg.follow.indexOf(id);
+      if(ix>=0) cfg.follow.splice(ix,1); else { if(cfg.follow.length>=5){ toast("ติดตามสถิติได้พร้อมกันไม่เกิน 5 คู่"); return; } cfg.follow.push(id); }
+      saveCfg(); render(); if(ix<0 && !paused) poll();
+    };
+  });
   el.querySelectorAll(".card[data-id]").forEach(function(c){
     c.onclick = function(){ var id = c.getAttribute("data-id"); openId = (String(openId)===id)?null:Number(id); render(); };
   });
@@ -552,13 +624,16 @@ function renderSettings(){
     '<label class="lbl">API Key (เก็บไว้ในเครื่องนี้เท่านั้น)</label><input type="password" id="sKey" value="'+esc(cfg.key)+'" autocomplete="off">'+
     '<div class="row" style="margin-top:8px"><button class="btn pri" id="sSave">บันทึกและใช้ข้อมูลจริง</button><button class="btn" id="sTest">ทดสอบกุญแจ</button></div>'+
     '<div class="hint" id="sMsg" style="margin-top:6px"></div>'+
-    '<div class="sw"><span>โหมดตัวอย่าง (ข้อมูลจำลอง)</span><input type="checkbox" id="sDemo" '+(cfg.demo?'checked':'')+'></div></div>';
+    '<div class="sw"><span>โหมดตัวอย่าง (ข้อมูลจำลอง)</span><input type="checkbox" id="sDemo" '+(cfg.demo?'checked':'')+'></div>'+
+    '<div class="sw"><span>แผนฟรี: ดึงสถิติเฉพาะคู่ที่ติดตาม</span><input type="checkbox" id="sNoIds" '+(cfg.noIds?'checked':'')+'></div></div>';
   h += '<div class="card"><b>การอัปเดตและกรอง</b>'+
     '<label class="lbl">อัปเดตทุก (วินาที) — ยิ่งถี่ ยิ่งกินโควตา</label><select id="sInt">'+[30,45,60,90,120,180].map(function(v){return '<option value="'+v+'"'+(cfg.interval===v?' selected':'')+'>'+v+'</option>';}).join("")+'</select>'+
     '<label class="lbl">กรองลีก/ทีม (คั่นด้วยจุลภาค เว้นว่าง = ทุกคู่) เช่น premier, la liga, thailand</label><input type="text" id="sFil" value="'+esc(cfg.filter)+'"></div>';
   h += '<div class="card"><b>การแจ้งเตือน</b>'+
     '<label class="lbl">แจ้งเมื่อโอกาสเกิดประตูของคู่ ≥ (%) ใน 10 นาที</label><input type="number" id="sTm" value="'+cfg.thrMatch+'" min="5" max="95">'+
     '<label class="lbl">แจ้งเมื่อโอกาสยิงประตูของทีมใดทีมหนึ่ง ≥ (%)</label><input type="number" id="sTt" value="'+cfg.thrTeam+'" min="5" max="95">'+
+    '<div class="sw"><span>แจ้งโอกาสเฉพาะคู่ที่มีสถิติ (ลดแจ้งเตือนรบกวน)</span><input type="checkbox" id="sNeed" '+(cfg.needStats?'checked':'')+'></div>'+
+    '<div class="sw"><span>แจ้งประตูของทุกคู่ (ปิด = เฉพาะคู่ที่ติดตาม)</span><input type="checkbox" id="sGoal" '+(cfg.goalAll?'checked':'')+'></div>'+
     '<div class="sw"><span>เสียงเตือน</span><input type="checkbox" id="sSnd" '+(cfg.sound?'checked':'')+'></div>'+
     '<div class="sw"><span>สั่น</span><input type="checkbox" id="sVib" '+(cfg.vibrate?'checked':'')+'></div>'+
     '<div class="sw"><span>แจ้งเตือนของระบบ (สถานะ: '+notifSt+')</span><input type="checkbox" id="sNot" '+(cfg.notify?'checked':'')+'></div>'+
@@ -579,6 +654,9 @@ function renderSettings(){
     }catch(e){ $("sMsg").textContent = "ติดต่อไม่ได้: "+e.message; }
   };
   $("sDemo").onchange = function(){ cfg.demo = this.checked; if(!cfg.demo && !cfg.key){ cfg.demo = true; this.checked = true; $("sMsg").textContent="ต้องใส่กุญแจก่อนจึงปิดโหมดตัวอย่างได้"; } saveCfg(); matches={}; firstPoll=true; poll(); };
+  $("sNoIds").onchange = function(){ cfg.noIds = this.checked; saveCfg(); };
+  $("sNeed").onchange = function(){ cfg.needStats = this.checked; saveCfg(); };
+  $("sGoal").onchange = function(){ cfg.goalAll = this.checked; saveCfg(); };
   $("sInt").onchange = function(){ cfg.interval = Number(this.value); saveCfg(); schedule(); };
   $("sFil").onchange = function(){ cfg.filter = this.value; saveCfg(); matches={}; firstPoll=true; poll(); };
   $("sTm").onchange = function(){ cfg.thrMatch = clamp(Number(this.value)||35,5,95); saveCfg(); };
